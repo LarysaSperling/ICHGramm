@@ -7,25 +7,44 @@ import generateToken from "../config/jwt.js";
 import { sendEmail } from "../config/email.js";
 import ApiError from "../utils/ApiError.js";
 import asyncHandler from "../utils/asyncHandler.js";
+import {
+  getEmailCandidates,
+  normalizeEmail,
+} from "../utils/email.js";
 import escapeRegExp from "../utils/escapeRegExp.js";
+
+// Accounts created before REVIEW M-32 may be stored with a shortened
+// email ("a.b@gmail.com" as "ab@gmail.com"), so the old form is searched
+// too. An exact match always wins: the two can be different accounts.
+const findUserByEmail = async (email) => {
+  const users = await User.find({
+    email: { $in: getEmailCandidates(email) },
+  });
+
+  const exactEmail = normalizeEmail(email);
+
+  return (
+    users.find((user) => user.email === exactEmail) ||
+    users[0] ||
+    null
+  );
+};
 
 // An identifier with "@" is an email, anything else is a username: never
 // both at once (REVIEW L-19). With $or, a user whose username was equal
 // to someone else's email was found instead of the owner of the email,
 // who could then neither log in nor reset the password.
 const findUserByIdentifier = (identifier) =>
-  User.findOne(
-    identifier.includes("@")
-      ? { email: identifier.toLowerCase() }
-      : {
-          username: {
-            $regex: new RegExp(
-              `^${escapeRegExp(identifier)}$`,
-              "i",
-            ),
-          },
+  identifier.includes("@")
+    ? findUserByEmail(identifier)
+    : User.findOne({
+        username: {
+          $regex: new RegExp(
+            `^${escapeRegExp(identifier)}$`,
+            "i",
+          ),
         },
-  );
+      });
 
 const register = asyncHandler(async (req, res) => {
   const {
@@ -35,17 +54,18 @@ const register = asyncHandler(async (req, res) => {
     password,
   } = req.body;
 
-  const normalizedEmail = email
-    .trim()
-    .toLowerCase();
+  const normalizedEmail = normalizeEmail(email);
 
   const normalizedUsername =
     username.trim();
 
+  // The old form counts as taken too (REVIEW M-32): the address may
+  // belong to an account stored in that form, and its owner would then
+  // end up in the new account instead of their own.
   const userExists = await User.findOne({
     $or: [
       {
-        email: normalizedEmail,
+        email: { $in: getEmailCandidates(email) },
       },
       {
         username: {
@@ -138,15 +158,8 @@ const login = asyncHandler(async (req, res) => {
 
 const requestPasswordReset = asyncHandler(
   async (req, res) => {
-    const identifier =
-      req.body.identifier?.trim();
-
-    if (!identifier) {
-      throw new ApiError(
-        400,
-        "Email or username is required",
-      );
-    }
+    // Checked and trimmed by requestPasswordResetValidator.
+    const { identifier } = req.body;
 
     const user =
       await findUserByIdentifier(identifier);
@@ -293,6 +306,7 @@ const resetPassword = asyncHandler(
   async (req, res) => {
     const { token } = req.params;
 
+    // Both are non-empty strings (resetPasswordValidator).
     const {
       password,
       confirmPassword,
@@ -302,13 +316,6 @@ const resetPassword = asyncHandler(
       throw new ApiError(
         400,
         "Reset token is required",
-      );
-    }
-
-    if (!password || !confirmPassword) {
-      throw new ApiError(
-        400,
-        "Password and password confirmation are required",
       );
     }
 
