@@ -1,19 +1,35 @@
-import { body, query } from "express-validator";
+import { query } from "express-validator";
+
+import {
+  applyBioRules,
+  applyFullNameRules,
+  applyUsernameRules,
+  applyWebsiteRules,
+  stringField,
+} from "./userRules.js";
+
+// The edit form always sends the username. An account created before the
+// rules may have one they do not allow: it is checked only if it changes,
+// so the rest of the profile can still be edited (REVIEW M-11).
+const isUsernameChanged = (username, { req }) =>
+  username.trim() !== req.user.username;
 
 export const updateProfileValidator = [
-  body("fullName")
-    .optional()
-    .trim()
-    .notEmpty()
-    .withMessage("Full name cannot be empty")
-    .isLength({ max: 100 })
-    .withMessage("Full name must be less than 100 characters"),
+  applyUsernameRules(
+    stringField("username", "Username")
+      .optional()
+      .if(isUsernameChanged),
+  ),
 
-  body("bio")
-    .optional()
-    .trim()
-    .isLength({ max: 300 })
-    .withMessage("Bio must be less than 300 characters"),
+  applyFullNameRules(
+    stringField("fullName", "Full name").optional(),
+  ),
+
+  applyBioRules(stringField("bio", "Bio").optional()),
+
+  applyWebsiteRules(
+    stringField("website", "Website").optional(),
+  ),
 ];
 
 export const MAX_SEARCH_LENGTH = 50;

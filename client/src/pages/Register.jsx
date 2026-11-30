@@ -7,6 +7,7 @@ import { useAuth } from "../context/AuthContext";
 import logo from "../assets/logos/ichgram-logo.svg";
 
 import PasswordInput from "../components/ui/PasswordInput";
+import getUsernameError from "../utils/getUsernameError";
 import "../styles/auth.css";
 
 const Register = () => {
@@ -46,6 +47,15 @@ const Register = () => {
       !formData.password.trim()
     ) {
       setError("Please fill in all fields.");
+      return;
+    }
+
+    const usernameError = getUsernameError(
+      formData.username.trim(),
+    );
+
+    if (usernameError) {
+      setError(usernameError);
       return;
     }
 

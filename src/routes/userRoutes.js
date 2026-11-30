@@ -4,7 +4,10 @@ import authMiddleware from "../middlewares/authMiddleware.js";
 import validateObjectId from "../middlewares/validateObjectId.js";
 import upload from "../middlewares/uploadMiddleware.js";
 import validationMiddleware from "../middlewares/validationMiddleware.js";
-import { searchUsersValidator } from "../validators/userValidator.js";
+import {
+  searchUsersValidator,
+  updateProfileValidator,
+} from "../validators/userValidator.js";
 
 import {
   getProfile,
@@ -31,7 +34,11 @@ router.get(
 router.put(
   "/profile",
   authMiddleware,
+  // Before the validators: it reads the fields of the multipart form.
+  // The file stays in memory until updateProfile uploads it.
   upload.single("avatar"),
+  updateProfileValidator,
+  validationMiddleware,
   updateProfile,
 );
 

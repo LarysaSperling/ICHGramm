@@ -9,6 +9,24 @@ import ApiError from "../utils/ApiError.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import escapeRegExp from "../utils/escapeRegExp.js";
 
+// An identifier with "@" is an email, anything else is a username: never
+// both at once (REVIEW L-19). With $or, a user whose username was equal
+// to someone else's email was found instead of the owner of the email,
+// who could then neither log in nor reset the password.
+const findUserByIdentifier = (identifier) =>
+  User.findOne(
+    identifier.includes("@")
+      ? { email: identifier.toLowerCase() }
+      : {
+          username: {
+            $regex: new RegExp(
+              `^${escapeRegExp(identifier)}$`,
+              "i",
+            ),
+          },
+        },
+  );
+
 const register = asyncHandler(async (req, res) => {
   const {
     username,
@@ -84,26 +102,9 @@ const login = asyncHandler(async (req, res) => {
   const normalizedIdentifier =
     identifier.trim();
 
-  const normalizedEmail =
-    normalizedIdentifier.toLowerCase();
-
-  const user = await User.findOne({
-    $or: [
-      {
-        email: normalizedEmail,
-      },
-      {
-        username: {
-          $regex: new RegExp(
-            `^${escapeRegExp(
-              normalizedIdentifier,
-            )}$`,
-            "i",
-          ),
-        },
-      },
-    ],
-  });
+  const user = await findUserByIdentifier(
+    normalizedIdentifier,
+  );
 
   if (!user) {
     throw new ApiError(
@@ -147,26 +148,8 @@ const requestPasswordReset = asyncHandler(
       );
     }
 
-    const normalizedEmail =
-      identifier.toLowerCase();
-
-    const user = await User.findOne({
-      $or: [
-        {
-          email: normalizedEmail,
-        },
-        {
-          username: {
-            $regex: new RegExp(
-              `^${escapeRegExp(
-                identifier,
-              )}$`,
-              "i",
-            ),
-          },
-        },
-      ],
-    });
+    const user =
+      await findUserByIdentifier(identifier);
 
     const publicMessage =
       "If an account with these details exists, a password reset link has been sent.";

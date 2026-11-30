@@ -6,6 +6,7 @@ import http from "http";
 
 import connectDB from "./src/config/db.js";
 import { configureCloudinary } from "./src/config/cloudinary.js";
+import { checkJwtConfig } from "./src/config/jwt.js";
 import { ensureStoryIndexes } from "./src/models/Story.js";
 import Message from "./src/models/Message.js";
 import Notification from "./src/models/Notification.js";
@@ -125,6 +126,9 @@ const startServer = async () => {
   try {
     // Fails fast if a Cloudinary variable is missing (REVIEW H-1).
     configureCloudinary();
+
+    // Fails fast if JWT_EXPIRES_IN is wrong (REVIEW M-24).
+    checkJwtConfig();
 
     await connectDB();
 

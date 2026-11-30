@@ -117,6 +117,7 @@ Create a `.env` file in the repo root and another in `client/` (see below).
 | `PORT` | API port (default `5000`) |
 | `MONGO_URI` | MongoDB connection string |
 | `JWT_SECRET` | Secret for auth tokens |
+| `JWT_EXPIRES_IN` | Optional auth-token lifetime: a number with a unit (`s`, `m`, `h`, `d`), default `7d` |
 | `RESET_TOKEN_SECRET` | Secret for password-reset tokens |
 | `RESET_TOKEN_EXPIRES_IN` | Optional reset-token lifetime |
 | `CLIENT_URL` | Frontend URL, used for CORS and reset links |
@@ -145,6 +146,7 @@ Backend scripts run from the repo root:
 | `npm run dev` | Start the API with nodemon |
 | `npm run check:follows` | Check follower/following data for inconsistencies |
 | `npm run check:messages` | Check chat messages for inconsistencies |
+| `npm run check:usernames` | List usernames that the current rules no longer allow |
 | `npm run migrate:images` | One-off migration of base64 images to Cloudinary |
 
 Frontend scripts run in `client/`: `npm run dev`, `npm run build`, `npm run lint`, `npm run preview`.
