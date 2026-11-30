@@ -10,6 +10,11 @@ import {
 } from "react-router-dom";
 
 import api from "../../api/axios";
+import {
+  getServerStatus,
+  subscribeServerStatus,
+} from "../../api/serverStatus";
+import socket from "../../socket";
 import { useAuth } from "../../context/AuthContext";
 
 import Loader from "../ui/Loader";
@@ -67,7 +72,8 @@ const Feed = () => {
     setFollowingUserIds,
   ] = useState([]);
 
-  const [page, setPage] = useState(1);
+  // The last loaded page, 0 = none yet.
+  const [page, setPage] = useState(0);
   const [hasMore, setHasMore] =
     useState(true);
 
@@ -87,7 +93,7 @@ const Feed = () => {
   const observerRef = useRef(null);
   const loadMoreRef = useRef(null);
 
-  const isLoadingMoreRef = useRef(false);
+  const postsRequestRef = useRef(null);
   const loadedPagesRef = useRef(new Set());
 
   const loadSavedPosts =
@@ -143,90 +149,140 @@ const Feed = () => {
       }
     }, [currentUserId]);
 
+  // One request for posts at a time: a call made meanwhile gets the
+  // promise of the running request instead of sending another one.
   const loadPosts = useCallback(
-    async (pageNumber) => {
+    (pageNumber) => {
+      if (postsRequestRef.current) {
+        return postsRequestRef.current;
+      }
+
+      // The observer of the previous render may fire once more.
       if (
         pageNumber > 1 &&
-        (isLoadingMoreRef.current ||
-          loadedPagesRef.current.has(pageNumber))
+        loadedPagesRef.current.has(pageNumber)
       ) {
-        return;
+        return Promise.resolve();
       }
 
-      if (pageNumber > 1) {
-        isLoadingMoreRef.current = true;
-        setIsLoadingMore(true);
-      }
+      const request = async () => {
+        try {
+          setError("");
 
-      try {
-        setError("");
+          if (pageNumber > 1) {
+            setIsLoadingMore(true);
+          }
 
-        const { data } = await api.get("/posts", {
-          params: {
-            page: pageNumber,
-            limit: POSTS_LIMIT,
-          },
-        });
+          const { data } = await api.get(
+            "/posts",
+            {
+              params: {
+                page: pageNumber,
+                limit: POSTS_LIMIT,
+              },
+            },
+          );
 
-        const nextPosts = Array.isArray(
-          data?.posts,
-        )
-          ? data.posts
-          : [];
+          const nextPosts = Array.isArray(
+            data?.posts,
+          )
+            ? data.posts
+            : [];
 
-        setPosts((previousPosts) =>
-          pageNumber === 1
-            ? mergeUniquePosts([], nextPosts)
-            : mergeUniquePosts(
-                previousPosts,
-                nextPosts,
-              ),
-        );
+          setPosts((previousPosts) =>
+            pageNumber === 1
+              ? mergeUniquePosts([], nextPosts)
+              : mergeUniquePosts(
+                  previousPosts,
+                  nextPosts,
+                ),
+          );
 
-        loadedPagesRef.current.add(pageNumber);
+          if (pageNumber === 1) {
+            loadedPagesRef.current = new Set();
+          }
 
-        setHasMore(Boolean(data?.hasMore));
-        setPage(pageNumber);
-      } catch (err) {
-        setError(
-          err.response?.data?.message ||
-            "Failed to load posts",
-        );
-      } finally {
-        if (pageNumber > 1) {
-          isLoadingMoreRef.current = false;
+          loadedPagesRef.current.add(pageNumber);
+
+          setHasMore(Boolean(data?.hasMore));
+          setPage(pageNumber);
+        } catch (err) {
+          setError(
+            err.response?.data?.message ||
+              "Failed to load posts",
+          );
+        } finally {
+          postsRequestRef.current = null;
           setIsLoadingMore(false);
         }
-      }
+      };
+
+      postsRequestRef.current = request();
+
+      return postsRequestRef.current;
     },
     [],
   );
 
-  useEffect(() => {
-    const loadFeed = async () => {
-      try {
-        setIsLoading(true);
-        setError("");
+  const loadFeed = useCallback(async () => {
+    try {
+      setIsLoading(true);
 
-        loadedPagesRef.current = new Set();
-        isLoadingMoreRef.current = false;
-
-        await Promise.allSettled([
-          loadPosts(1),
-          loadSavedPosts(),
-          loadFollowingUsers(),
-        ]);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    loadFeed();
+      await Promise.allSettled([
+        loadPosts(1),
+        loadSavedPosts(),
+        loadFollowingUsers(),
+      ]);
+    } finally {
+      setIsLoading(false);
+    }
   }, [
     loadPosts,
     loadSavedPosts,
     loadFollowingUsers,
   ]);
+
+  useEffect(() => {
+    loadFeed();
+  }, [loadFeed]);
+
+  // The failed page is always the one after the last loaded page. If
+  // nothing is loaded yet, the saved posts and follows have most likely
+  // failed too, so everything is loaded again.
+  const retry = useCallback(() => {
+    if (page === 0) {
+      loadFeed();
+    } else {
+      loadPosts(page + 1);
+    }
+  }, [page, loadFeed, loadPosts]);
+
+  // After an error nothing is repeated on its own, except one attempt
+  // when the server is known to answer again: the wake-up check
+  // succeeds or the socket (re)connects. Both are events, so a failed
+  // attempt waits for the next one.
+  useEffect(() => {
+    if (!error) {
+      return undefined;
+    }
+
+    const handleServerStatus = () => {
+      if (getServerStatus() === "ready") {
+        retry();
+      }
+    };
+
+    const unsubscribe = subscribeServerStatus(
+      handleServerStatus,
+    );
+
+    socket.on("connect", retry);
+
+    return () => {
+      unsubscribe();
+      socket.off("connect", retry);
+    };
+  }, [error, retry]);
 
   // A post just created in CreatePost (passed in the navigation state).
   // If Home was already mounted under the create modal, nothing reloads
@@ -268,12 +324,18 @@ const Feed = () => {
     navigate,
   ]);
 
+  // A new observer reports at once whether the loader is visible, and it
+  // stays visible after a failed request. Without the error check every
+  // failure immediately started the next request, hundreds of them while
+  // the server was down.
   useEffect(() => {
     if (
       !loadMoreRef.current ||
       !hasMore ||
       isLoading ||
-      isLoadingMore
+      isLoadingMore ||
+      error ||
+      page === 0
     ) {
       return undefined;
     }
@@ -285,11 +347,7 @@ const Feed = () => {
         (entries) => {
           const firstEntry = entries[0];
 
-          if (
-            firstEntry.isIntersecting &&
-            hasMore &&
-            !isLoadingMoreRef.current
-          ) {
+          if (firstEntry.isIntersecting) {
             loadPosts(page + 1);
           }
         },
@@ -308,6 +366,7 @@ const Feed = () => {
       observerRef.current?.disconnect();
     };
   }, [
+    error,
     hasMore,
     isLoading,
     isLoadingMore,
@@ -429,29 +488,36 @@ const Feed = () => {
     <section className="feed">
       <StoryList />
 
-      {error && (
-        <p
-          className="feed-error"
-          role="alert"
-        >
-          {error}
-        </p>
+      {(posts.length > 0 || !error) && (
+        <PostList
+          posts={posts}
+          savedPostIds={savedPostIds}
+          followingUserIds={
+            followingUserIds
+          }
+          onPostChange={handlePostChange}
+          onOpenPost={setSelectedPost}
+          onAuthorFollowChange={
+            handleAuthorFollowChange
+          }
+        />
       )}
 
-      <PostList
-        posts={posts}
-        savedPostIds={savedPostIds}
-        followingUserIds={
-          followingUserIds
-        }
-        onPostChange={handlePostChange}
-        onOpenPost={setSelectedPost}
-        onAuthorFollowChange={
-          handleAuthorFollowChange
-        }
-      />
+      {error && (
+        <div className="feed-error" role="alert">
+          <p>{error}</p>
 
-      {hasMore && (
+          <button
+            type="button"
+            className="feed-retry"
+            onClick={retry}
+          >
+            Try again
+          </button>
+        </div>
+      )}
+
+      {hasMore && !error && (
         <div
           ref={loadMoreRef}
           className="feed-infinite-loader"

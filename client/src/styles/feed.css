@@ -47,6 +47,24 @@
   text-align: center;
 }
 
+.feed-retry {
+  margin-top: 12px;
+  padding: 7px 16px;
+
+  border: none;
+  border-radius: 8px;
+  background: #0095f6;
+  color: #ffffff;
+
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.feed-retry:hover {
+  background: #1877f2;
+}
+
 .feed-end {
   width: 100%;
   margin: 24px auto 10px;
