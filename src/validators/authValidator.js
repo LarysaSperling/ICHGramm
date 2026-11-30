@@ -1,37 +1,23 @@
 import { body } from "express-validator";
 
+import {
+  applyFullNameRules,
+  applyUsernameRules,
+  stringField,
+} from "./userRules.js";
+
 export const registerValidator = [
-  body("username")
-    .trim()
-    .notEmpty()
-    .withMessage("Username is required")
-    .isLength({
-      min: 3,
-      max: 30,
-    })
-    .withMessage(
-      "Username must be between 3 and 30 characters",
-    ),
+  applyUsernameRules(stringField("username", "Username")),
 
-  body("fullName")
-    .trim()
-    .notEmpty()
-    .withMessage("Full name is required")
-    .isLength({
-      min: 2,
-      max: 100,
-    })
-    .withMessage(
-      "Full name must be between 2 and 100 characters",
-    ),
+  applyFullNameRules(stringField("fullName", "Full name")),
 
-  body("email")
+  stringField("email", "Email")
     .trim()
     .isEmail()
     .withMessage("Invalid email address")
     .normalizeEmail(),
 
-  body("password")
+  stringField("password", "Password")
     .isLength({
       min: 6,
     })

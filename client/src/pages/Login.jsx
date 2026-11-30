@@ -38,7 +38,7 @@ const getLoginErrorMessage = (err) => {
 
 const Login = () => {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, isSessionExpired } = useAuth();
   const isServerWaking =
     useServerStatus() === "waking";
 
@@ -128,6 +128,16 @@ const Login = () => {
               src={logo}
               alt="ICHGramm"
             />
+
+            {isSessionExpired && (
+              <p
+                className="auth-notice"
+                role="status"
+              >
+                Your session has expired. Please log
+                in again.
+              </p>
+            )}
 
             <input
               id="login-identifier"

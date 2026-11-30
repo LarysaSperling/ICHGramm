@@ -4,6 +4,7 @@ import { Server } from "socket.io";
 
 import User from "../models/User.js";
 import isTokenRevoked from "../utils/isTokenRevoked.js";
+import runAt from "../utils/runAt.js";
 
 // userId -> Set of socket ids. A user can have several tabs or devices
 // open; they are online while at least one of them is connected
@@ -41,8 +42,6 @@ const removeOnlineSocket = (userId, socketId) => {
   onlineUsers.delete(userId);
   return true;
 };
-
-const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
 const socketAuthMiddleware = async (socket, next) => {
   try {
@@ -193,17 +192,14 @@ const initializeSocket = (
 
     // The JWT is checked only on connect. Close the connection when the
     // token expires, so an open tab cannot keep receiving events with an
-    // expired session. setTimeout cannot wait longer than ~24.8 days
-    // (2^31-1 ms): such a long-lived connection is simply not timed.
-    const msUntilExpiry =
-      socket.data.tokenExpiresAt - Date.now();
-    const expiryTimer =
-      msUntilExpiry <= MAX_TIMEOUT_MS
-        ? setTimeout(() => {
-            socket.emit("sessionExpired");
-            socket.disconnect(true);
-          }, Math.max(msUntilExpiry, 0))
-        : null;
+    // expired session (REVIEW M-24).
+    const cancelExpiry = runAt(
+      socket.data.tokenExpiresAt,
+      () => {
+        socket.emit("sessionExpired");
+        socket.disconnect(true);
+      },
+    );
 
     // Everyone needs the new list only if this user was offline before.
     // This socket always gets it: it may be a new tab, or a reconnect
@@ -259,7 +255,7 @@ const initializeSocket = (
     });
 
     socket.on("disconnect", () => {
-      clearTimeout(expiryTimer);
+      cancelExpiry();
 
       if (removeOnlineSocket(userId, socket.id)) {
         io.emit("onlineUsers", getOnlineUserIds());

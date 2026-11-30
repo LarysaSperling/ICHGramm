@@ -39,6 +39,12 @@ export const AuthProvider = ({ children }) => {
 
   const [isAuthLoading] = useState(false);
 
+  // Shown on the login page after an automatic logout (REVIEW M-24).
+  // Kept here and not in the navigation state: ProtectedRoute redirects
+  // to /login too and would drop it.
+  const [isSessionExpired, setIsSessionExpired] =
+    useState(false);
+
   const login = useCallback((data) => {
     localStorage.setItem(
       "token",
@@ -58,6 +64,7 @@ export const AuthProvider = ({ children }) => {
       JSON.stringify(userData),
     );
 
+    setIsSessionExpired(false);
     setUser(userData);
   }, []);
 
@@ -112,6 +119,7 @@ export const AuthProvider = ({ children }) => {
       }
 
       logout();
+      setIsSessionExpired(true);
       navigate("/login", { replace: true });
     };
 
@@ -139,6 +147,7 @@ export const AuthProvider = ({ children }) => {
       logout,
       updateUser,
       isAuthLoading,
+      isSessionExpired,
       isAuthenticated: Boolean(
         localStorage.getItem("token") &&
           user,
@@ -150,6 +159,7 @@ export const AuthProvider = ({ children }) => {
       logout,
       updateUser,
       isAuthLoading,
+      isSessionExpired,
     ],
   );
 

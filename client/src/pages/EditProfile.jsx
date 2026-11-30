@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import Avatar from "../components/ui/Avatar";
 import { useAuth } from "../context/AuthContext";
+import getUsernameError from "../utils/getUsernameError";
 
 import "../styles/editProfile.css";
 
@@ -24,6 +25,8 @@ const EditProfile = () => {
     bio: "",
   });
 
+  const [savedUsername, setSavedUsername] =
+    useState("");
   const [avatar, setAvatar] = useState(null);
   const [preview, setPreview] = useState("");
   const [error, setError] = useState("");
@@ -46,6 +49,7 @@ const EditProfile = () => {
           bio: data.bio || "",
         });
 
+        setSavedUsername(data.username || "");
         setPreview(data.avatar || "");
       } catch (err) {
         setError(
@@ -73,6 +77,8 @@ const EditProfile = () => {
 
   const handleChange = (event) => {
     const { name, value } = event.target;
+
+    setError("");
 
     setFormData((previousData) => ({
       ...previousData,
@@ -126,6 +132,18 @@ const EditProfile = () => {
 
     if (!normalizedUsername) {
       setError("Username is required");
+      return;
+    }
+
+    // An old username that the rules no longer allow may stay as it is
+    // (the server does the same).
+    const usernameError =
+      normalizedUsername === savedUsername
+        ? null
+        : getUsernameError(normalizedUsername);
+
+    if (usernameError) {
+      setError(usernameError);
       return;
     }
 
@@ -256,12 +274,15 @@ const EditProfile = () => {
 
             <input
               id="website"
-              type="url"
+              type="text"
+              inputMode="url"
               name="website"
               value={formData.website}
               onChange={handleChange}
               placeholder="Website"
               autoComplete="url"
+              autoCapitalize="none"
+              maxLength={200}
             />
           </label>
 

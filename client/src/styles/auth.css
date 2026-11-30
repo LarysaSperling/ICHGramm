@@ -125,6 +125,17 @@
   cursor: not-allowed;
 }
 
+.auth-notice {
+  width: 100%;
+  margin: 0 0 16px;
+
+  color: #737373;
+
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+}
+
 .auth-error {
   width: 100%;
   margin: 8px 0 4px;
