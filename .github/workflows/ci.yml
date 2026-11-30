@@ -53,8 +53,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # Node 24 = npm 11, which wrote client/package-lock.json: npm ci of
-      # npm 10 (Node 22) rejects it (optional @emnapi packages).
+      # If npm ci reports "Missing: @emnapi/..." here, the lock file was
+      # written by npm 11.6.2, which drops these optional packages: run
+      # npm install in client/ with a newer npm 11.
       - uses: actions/setup-node@v5
         with:
           node-version: 24
