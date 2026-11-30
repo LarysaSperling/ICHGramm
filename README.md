@@ -1,5 +1,7 @@
 # 📸 ICHGramm
 
+[![CI](https://github.com/LarysaSperling/ICHGramm/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LarysaSperling/ICHGramm/actions/workflows/ci.yml)
+
 A full-stack, Instagram-style social network built as the final project of a full-stack web development course at ITCareerHub, then refactored after a full code review: a React SPA, a REST API on Express, real-time chat and notifications over Socket.io, MongoDB for data and Cloudinary for images.
 
 ## 🌐 Live Demo
@@ -72,8 +74,9 @@ After the first release I did a full code review of the project and fixed the fi
 
 ```text
 ICHGramm/
-├── server.js            # API entry point: Express, Socket.io, routes
+├── server.js            # API entry point: database, Socket.io, listen
 ├── src/
+│   ├── app.js           # Express app: middleware, routes
 │   ├── config/          # MongoDB, Cloudinary, email, JWT
 │   ├── controllers/     # Route handlers
 │   ├── jobs/            # Expired-stories cleanup
@@ -85,6 +88,7 @@ ICHGramm/
 │   ├── utils/
 │   └── validators/      # express-validator rules
 ├── scripts/             # Consistency checks and image migration
+├── tests/               # API tests (Vitest, Supertest)
 └── client/              # React + Vite frontend
 ```
 
@@ -144,11 +148,15 @@ Backend scripts run from the repo root:
 |---|---|
 | `npm start` | Start the API |
 | `npm run dev` | Start the API with nodemon |
+| `npm run lint` | ESLint for the server |
+| `npm test`, `npm run test:watch` | API tests, once or in watch mode |
 | `npm run check:emails` | List emails (masked) that the old normalization may have changed |
 | `npm run check:follows` | Check follower/following data for inconsistencies |
 | `npm run check:messages` | Check chat messages for inconsistencies |
 | `npm run check:usernames` | List usernames that the current rules no longer allow |
 | `npm run migrate:images` | One-off migration of base64 images to Cloudinary |
+
+The tests need Node.js 22.12+ and no configuration: they start a temporary MongoDB, and emails and Cloudinary are replaced by mocks. The first run downloads a `mongod` binary; to use an installed one, set `MONGOMS_SYSTEM_BINARY` to its path. GitHub Actions runs lint, tests and the client build for every pull request.
 
 Frontend scripts run in `client/`: `npm run dev`, `npm run build`, `npm run lint`, `npm run preview`.
 
