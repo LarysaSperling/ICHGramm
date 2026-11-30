@@ -10,6 +10,7 @@ import { useLocation } from "react-router-dom";
 
 import api from "../api/axios";
 import socket from "../socket";
+import keepSocketConnected from "../utils/keepSocketConnected";
 import { useAuth } from "./AuthContext";
 
 export const MessagesContext =
@@ -95,18 +96,27 @@ export const MessagesProvider = ({
 
       clearToastTimeout();
 
-      if (socket.connected) {
-        socket.disconnect();
-      }
+      // Also while it is not connected: this stops its reconnect loop.
+      socket.disconnect();
 
       socket.auth = {};
 
       return undefined;
     }
 
+    // The socket retries every few seconds for as long as the server is
+    // down: only the first failure is logged, until it connects again.
+    let hasLoggedFailure = false;
+
     const handleConnectError = (
       error,
     ) => {
+      if (hasLoggedFailure) {
+        return;
+      }
+
+      hasLoggedFailure = true;
+
       console.error(
         "Socket connection failed:",
         error.message,
@@ -154,6 +164,12 @@ export const MessagesProvider = ({
     let hasConnected = socket.connected;
 
     const handleConnect = () => {
+      if (hasLoggedFailure) {
+        hasLoggedFailure = false;
+
+        console.info("Socket reconnected");
+      }
+
       if (hasConnected) {
         loadUnreadNotifications();
       }
@@ -209,11 +225,12 @@ export const MessagesProvider = ({
       handleUnreadNotificationsCount,
     );
 
-    if (!socket.connected) {
-      socket.connect();
-    }
+    const stopKeepingConnected =
+      keepSocketConnected();
 
     return () => {
+      stopKeepingConnected();
+
       socket.off(
         "connect_error",
         handleConnectError,
