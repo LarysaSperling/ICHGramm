@@ -11,11 +11,11 @@ export const registerValidator = [
 
   applyFullNameRules(stringField("fullName", "Full name")),
 
+  // No normalizeEmail() here: it changes the address (REVIEW M-32).
   stringField("email", "Email")
     .trim()
     .isEmail()
-    .withMessage("Invalid email address")
-    .normalizeEmail(),
+    .withMessage("Invalid email address"),
 
   stringField("password", "Password")
     .isLength({
@@ -26,8 +26,15 @@ export const registerValidator = [
     ),
 ];
 
+// isString() first: an array or a number would otherwise reach .trim()
+// / bcrypt in the controller and end as a 500.
 export const loginValidator = [
   body("identifier")
+    .isString()
+    .withMessage(
+      "Username or email is required",
+    )
+    .bail()
     .trim()
     .notEmpty()
     .withMessage(
@@ -41,6 +48,43 @@ export const loginValidator = [
     ),
 
   body("password")
+    .isString()
+    .withMessage("Password is required")
+    .bail()
     .notEmpty()
     .withMessage("Password is required"),
+];
+
+export const requestPasswordResetValidator = [
+  body("identifier")
+    .isString()
+    .withMessage(
+      "Email or username is required",
+    )
+    .bail()
+    .trim()
+    .notEmpty()
+    .withMessage(
+      "Email or username is required",
+    )
+    .isLength({
+      max: 254,
+    })
+    .withMessage(
+      "Email or username is too long",
+    ),
+];
+
+// Length and equality are checked in the controller.
+export const resetPasswordValidator = [
+  body(["password", "confirmPassword"])
+    .isString()
+    .withMessage(
+      "Password and password confirmation are required",
+    )
+    .bail()
+    .notEmpty()
+    .withMessage(
+      "Password and password confirmation are required",
+    ),
 ];

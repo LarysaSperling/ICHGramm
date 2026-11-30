@@ -10,6 +10,8 @@ import {
 import {
   registerValidator,
   loginValidator,
+  requestPasswordResetValidator,
+  resetPasswordValidator,
 } from "../validators/authValidator.js";
 
 import validationMiddleware from "../middlewares/validationMiddleware.js";
@@ -39,12 +41,16 @@ router.post(
 router.post(
   "/reset-password",
   passwordResetRequestLimiter,
+  requestPasswordResetValidator,
+  validationMiddleware,
   requestPasswordReset,
 );
 
 router.post(
   "/reset-password/:token",
   authLimiter,
+  resetPasswordValidator,
+  validationMiddleware,
   resetPassword,
 );
 
