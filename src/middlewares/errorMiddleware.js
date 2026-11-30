@@ -81,7 +81,9 @@ const getLogPath = (req) => {
   return `/${[...prefix, ...routeSegments].join("/")}`;
 };
 
-const errorMiddleware = (err, req, res, next) => {
+// Express recognises an error handler by its 4 arguments, so the unused
+// one must stay.
+const errorMiddleware = (err, req, res, _next) => {
   const statusCode = getStatusCode(err);
   const message = getMessage(err, statusCode);
 
